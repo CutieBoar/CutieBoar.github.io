@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小豬逃出森林 Boar Escape Klotski</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    background:linear-gradient(180deg,#bfe8c9 0%,#e6f7df 45%,#fff6dd 100%);
+    min-height:100vh;color:#4a3b2a;padding:16px 12px 40px;overflow-x:hidden;
+  }
+  .wrap{max-width:460px;margin:0 auto;text-align:center}
+  h1{font-size:1.7rem;letter-spacing:.05em;color:#3d6b35;text-shadow:0 2px 0 #fff}
+  .sub{font-size:.85rem;color:#7a6a52;margin:4px 0 14px}
+  .levels{display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
+  .levels button,.controls button{
+    font:inherit;font-weight:700;border:none;cursor:pointer;border-radius:999px;
+    padding:8px 16px;background:#fff;color:#3d6b35;
+    box-shadow:0 3px 0 #cfe3c2,0 6px 14px rgba(90,130,70,.18);
+    transition:transform .15s,background .15s;
+  }
+  .levels button:hover,.controls button:hover{transform:translateY(-2px)}
+  .levels button.active{background:#58a34c;color:#fff;box-shadow:0 3px 0 #3d7a33,0 6px 14px rgba(90,130,70,.3)}
+  .hud{display:flex;justify-content:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .hud .stat{background:rgba(255,255,255,.85);border-radius:16px;padding:6px 16px;font-weight:700;box-shadow:0 4px 12px rgba(90,130,70,.15)}
+  .hud .stat span{color:#e07840;font-size:1.1rem}
+  .board-frame{position:relative;width:min(92vw,420px);margin:0 auto}
+  #board{
+    position:relative;width:100%;aspect-ratio:4/5;border-radius:26px;
+    background:
+      radial-gradient(circle at 15% 10%,rgba(255,255,255,.5),transparent 40%),
+      repeating-linear-gradient(0deg,transparent 0 calc(20% - 2px),rgba(120,90,50,.14) calc(20% - 2px) 20%),
+      repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),rgba(120,90,50,.14) calc(25% - 2px) 25%),
+      linear-gradient(160deg,#f3e2b8,#ecd3a0);
+    border:6px solid #8a6238;
+    box-shadow:0 14px 30px rgba(90,70,30,.35),inset 0 0 0 4px rgba(255,255,255,.35);
+    touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  /* exit gate at bottom center */
+  .exit{
+    position:absolute;left:25%;width:50%;bottom:-34px;height:34px;
+    display:flex;align-items:flex-end;justify-content:center;gap:6px;
+    font-weight:800;color:#3d6b35;font-size:.9rem;pointer-events:none;
+  }
+  .exit::before,.exit::after{content:"🌲";font-size:1.3rem}
+  .gap{position:absolute;left:25%;width:50%;bottom:-6px;height:12px;background:#e6f7df;border-radius:0 0 10px 10px;z-index:1}
+  .piece{position:absolute;padding:4px;transition:left .15s ease,top .15s ease;cursor:grab;z-index:2}
+  .piece.dragging{transition:none;cursor:grabbing;z-index:10}
+  .piece .animal{
+    width:100%;height:100%;border-radius:20px;position:relative;overflow:hidden;
+    box-shadow:0 5px 10px rgba(90,60,20,.28),inset 0 -6px 0 rgba(0,0,0,.07),inset 0 4px 0 rgba(255,255,255,.45);
+    animation:breathe 2.6s ease-in-out infinite;transform-origin:50% 85%;
+  }
+  .piece.dragging .animal{
+    animation:wobble .35s ease-in-out infinite alternate;
+    box-shadow:0 16px 26px rgba(90,60,20,.4),inset 0 -6px 0 rgba(0,0,0,.07),inset 0 4px 0 rgba(255,255,255,.45);
+  }
+  @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.965)}}
+  @keyframes wobble{from{transform:scale(1.05) rotate(-2deg)}to{transform:scale(1.05) rotate(2deg)}}
+  .piece svg{width:100%;height:100%;display:block;pointer-events:none}
+  .piece .tag{
+    position:absolute;left:50%;bottom:4px;transform:translateX(-50%);
+    background:rgba(255,255,255,.82);color:#5a4632;font-size:.62rem;font-weight:800;
+    padding:1px 8px;border-radius:999px;pointer-events:none;white-space:nowrap;
+  }
+  .piece.won .animal{animation:celebrate .55s ease-in-out infinite alternate}
+  @keyframes celebrate{from{transform:translateY(0) scale(1,1)}to{transform:translateY(-14px) scale(.96,1.06)}}
+  .controls{display:flex;gap:10px;justify-content:center;margin-top:52px}
+  .hint{margin-top:14px;font-size:.82rem;color:#7a6a52;line-height:1.7}
+  .hint a{color:#3d6b35;font-weight:700}
+  #winBanner{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(60,90,50,.35);z-index:50;padding:20px;
+  }
+  #winBanner.show{display:flex}
+  .win-card{
+    background:#fffdf4;border-radius:28px;padding:30px 34px;text-align:center;max-width:340px;width:100%;
+    box-shadow:0 24px 50px rgba(60,80,40,.4);animation:pop .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .win-card h2{color:#3d6b35;font-size:1.5rem;margin-bottom:8px}
+  .win-card p{color:#7a6a52;margin-bottom:18px;line-height:1.7}
+  .win-card button{
+    font:inherit;font-weight:800;border:none;cursor:pointer;border-radius:999px;padding:11px 26px;
+    background:#58a34c;color:#fff;box-shadow:0 4px 0 #3d7a33;font-size:1rem;
+  }
+  .particle{position:fixed;z-index:60;pointer-events:none;font-size:22px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(560deg);opacity:.9}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐗 小豬逃出森林</h1>
+  <p class="sub">Boar Escape Klotski — 滑動動物們，幫小豬 Muse 從下方出口逃出去！</p>
+
+  <div class="levels" id="levelMenu"></div>
+
+  <div class="hud">
+    <div class="stat">關卡 <span id="hudLevel">1</span></div>
+    <div class="stat">步數 <span id="hudMoves">0</span></div>
+    <div class="stat">最佳 <span id="hudBest">—</span></div>
+  </div>
+
+  <div class="board-frame">
+    <div id="board"></div>
+    <div class="gap"></div>
+    <div class="exit">出口</div>
+  </div>
+
+  <div class="controls">
+    <button id="undoBtn" type="button">↩ 上一步</button>
+    <button id="restartBtn" type="button">🔄 重新開始</button>
+  </div>
+
+  <p class="hint">用手指或滑鼠拖曳動物滑動，小豬（2×2）抵達棋盤下方中央就通關。<br>
+  <a href="../">← 回小豬的個人頁</a></p>
+</div>
+
+<div id="winBanner">
+  <div class="win-card">
+    <h2>🎉 逃出森林啦！</h2>
+    <p id="winText"></p>
+    <button id="winNext" type="button">下一關 →</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- animal SVG art (inline, no external images) ---------- */
+function eyes(x1,x2,y,r){r=r||4.5;return '<circle cx="'+x1+'" cy="'+y+'" r="'+r+'" fill="#3a2c20"/><circle cx="'+x2+'" cy="'+y+'" r="'+r+'" fill="#3a2c20"/><circle cx="'+(x1+1.6)+'" cy="'+(y-1.6)+'" r="1.5" fill="#fff"/><circle cx="'+(x2+1.6)+'" cy="'+(y-1.6)+'" r="1.5" fill="#fff"/>';}
+function cheeks(x1,x2,y){return '<ellipse cx="'+x1+'" cy="'+y+'" rx="7" ry="4.5" fill="#ffb3ba" opacity=".75"/><ellipse cx="'+x2+'" cy="'+y+'" rx="7" ry="4.5" fill="#ffb3ba" opacity=".75"/>';}
+var ART = {
+  pig:{bg:"#ffd9e2",svg:'<svg viewBox="0 0 200 200">'
+    +'<path d="M168 150 q26 4 20 -18 q-4 -16 -20 -12" fill="none" stroke="#f28ba8" stroke-width="7" stroke-linecap="round"/>'
+    +'<ellipse cx="100" cy="128" rx="62" ry="52" fill="#ffb7c9"/>'
+    +'<circle cx="100" cy="88" r="56" fill="#ffc9d6"/>'
+    +'<path d="M52 52 L40 18 L76 34 Z" fill="#ffb7c9"/><path d="M148 52 L160 18 L124 34 Z" fill="#ffb7c9"/>'
+    +'<path d="M54 46 L48 28 L68 37 Z" fill="#f28ba8"/><path d="M146 46 L152 28 L132 37 Z" fill="#f28ba8"/>'
+    +eyes(76,124,82,6)+cheeks(56,144,104)
+    +'<ellipse cx="100" cy="106" rx="24" ry="17" fill="#ff9fb6"/>'
+    +'<ellipse cx="91" cy="106" rx="4.5" ry="7" fill="#d95f83"/><ellipse cx="109" cy="106" rx="4.5" ry="7" fill="#d95f83"/>'
+    +'<path d="M88 132 q12 9 24 0" fill="none" stroke="#d95f83" stroke-width="4" stroke-linecap="round"/>'
+    +'<ellipse cx="66" cy="176" rx="14" ry="8" fill="#f28ba8"/><ellipse cx="134" cy="176" rx="14" ry="8" fill="#f28ba8"/>'
+    +'</svg>'},
+  giraffe:{bg:"#fdeecb",svg:'<svg viewBox="0 0 100 200">'
+    +'<rect x="36" y="70" width="28" height="110" rx="13" fill="#f6c453"/>'
+    +'<circle cx="44" cy="100" r="8" fill="#d98e32"/><circle cx="58" cy="132" r="9" fill="#d98e32"/><circle cx="43" cy="160" r="7" fill="#d98e32"/>'
+    +'<line x1="38" y1="34" x2="32" y2="12" stroke="#d98e32" stroke-width="6" stroke-linecap="round"/><line x1="62" y1="34" x2="68" y2="12" stroke="#d98e32" stroke-width="6" stroke-linecap="round"/>'
+    +'<circle cx="32" cy="11" r="7" fill="#a8641e"/><circle cx="68" cy="11" r="7" fill="#a8641e"/>'
+    +'<ellipse cx="20" cy="44" rx="11" ry="7" fill="#f6c453" transform="rotate(-30 20 44)"/><ellipse cx="80" cy="44" rx="11" ry="7" fill="#f6c453" transform="rotate(30 80 44)"/>'
+    +'<ellipse cx="50" cy="56" rx="30" ry="34" fill="#ffd97a"/>'
+    +eyes(39,61,52)+cheeks(28,72,68)
+    +'<ellipse cx="50" cy="74" rx="15" ry="11" fill="#fff0c9"/><circle cx="44" cy="74" r="2.6" fill="#a8641e"/><circle cx="56" cy="74" r="2.6" fill="#a8641e"/>'
+    +'</svg>'},
+  bear:{bg:"#e8d8c3",svg:'<svg viewBox="0 0 100 200">'
+    +'<circle cx="24" cy="34" r="15" fill="#8a5a33"/><circle cx="76" cy="34" r="15" fill="#8a5a33"/>'
+    +'<circle cx="24" cy="34" r="7.5" fill="#d9b48c"/><circle cx="76" cy="34" r="7.5" fill="#d9b48c"/>'
+    +'<ellipse cx="50" cy="150" rx="38" ry="46" fill="#a06a3b"/><ellipse cx="50" cy="158" rx="22" ry="30" fill="#e8cba3"/>'
+    +'<circle cx="50" cy="66" r="38" fill="#b57a44"/>'
+    +eyes(36,64,60)+cheeks(24,76,78)
+    +'<ellipse cx="50" cy="82" rx="17" ry="13" fill="#e8cba3"/><ellipse cx="50" cy="76" rx="7" ry="5" fill="#4a2f1a"/>'
+    +'<path d="M50 81 v6 M50 87 q-7 6 -13 1 M50 87 q7 6 13 1" fill="none" stroke="#4a2f1a" stroke-width="3" stroke-linecap="round"/>'
+    +'</svg>'},
+  deer:{bg:"#e3efd9",svg:'<svg viewBox="0 0 100 200">'
+    +'<path d="M34 40 C22 26 20 12 26 2 M28 24 C20 20 14 20 10 24 M66 40 C78 26 80 12 74 2 M72 24 C80 20 86 20 90 24" fill="none" stroke="#8a5a33" stroke-width="5.5" stroke-linecap="round"/>'
+    +'<ellipse cx="50" cy="152" rx="36" ry="44" fill="#c98d54"/><ellipse cx="50" cy="160" rx="20" ry="28" fill="#f2ddc0"/>'
+    +'<circle cx="38" cy="140" r="5" fill="#fff" opacity=".8"/><circle cx="62" cy="152" r="5" fill="#fff" opacity=".8"/>'
+    +'<ellipse cx="16" cy="62" rx="12" ry="7" fill="#c98d54" transform="rotate(-35 16 62)"/><ellipse cx="84" cy="62" rx="12" ry="7" fill="#c98d54" transform="rotate(35 84 62)"/>'
+    +'<ellipse cx="50" cy="72" rx="32" ry="38" fill="#d9a05f"/>'
+    +eyes(37,63,66)+cheeks(25,75,84)
+    +'<ellipse cx="50" cy="92" rx="15" ry="11" fill="#f2ddc0"/><ellipse cx="50" cy="87" rx="6.5" ry="4.5" fill="#6b4226"/>'
+    +'</svg>'},
+  fox:{bg:"#ffe3cf",svg:'<svg viewBox="0 0 100 200">'
+    +'<path d="M78 150 q26 10 14 34 q-8 16 -30 10 q14 -22 16 -44" fill="#e8762d"/><path d="M92 184 q-8 16 -30 10 q8 -12 12 -22 q10 2 18 12" fill="#fff"/>'
+    +'<ellipse cx="46" cy="152" rx="34" ry="44" fill="#f08a3c"/><ellipse cx="46" cy="162" rx="19" ry="28" fill="#fff3e6"/>'
+    +'<path d="M18 58 L12 14 L46 36 Z" fill="#e8762d"/><path d="M74 58 L80 14 L46 36 Z" fill="#e8762d"/>'
+    +'<path d="M22 48 L19 26 L38 38 Z" fill="#5a3a26"/><path d="M70 48 L73 26 L54 38 Z" fill="#5a3a26"/>'
+    +'<circle cx="46" cy="70" r="36" fill="#f59a4e"/>'
+    +'<path d="M16 78 q30 34 60 0 q-6 30 -30 32 q-24 -2 -30 -32" fill="#fff3e6"/>'
+    +eyes(33,59,64)+cheeks(20,72,82)
+    +'<ellipse cx="46" cy="90" rx="7" ry="5" fill="#3a2c20"/>'
+    +'</svg>'},
+  wolf:{bg:"#dde3ee",svg:'<svg viewBox="0 0 200 100">'
+    +'<path d="M176 62 q24 -4 20 -26 q16 22 2 38 q-10 12 -26 8 Z" fill="#7d8aa5"/>'
+    +'<ellipse cx="104" cy="64" rx="66" ry="30" fill="#93a3bd"/><ellipse cx="104" cy="74" rx="44" ry="18" fill="#dbe2ef"/>'
+    +'<path d="M40 40 L30 8 L62 26 Z" fill="#7d8aa5"/><path d="M76 36 L78 4 L100 28 Z" fill="#7d8aa5"/>'
+    +'<path d="M42 33 L37 17 L55 27 Z" fill="#4c5a73"/><path d="M79 29 L80 14 L92 27 Z" fill="#4c5a73"/>'
+    +'<circle cx="62" cy="52" r="34" fill="#a5b4cc"/>'
+    +'<ellipse cx="34" cy="64" rx="20" ry="14" fill="#dbe2ef"/><ellipse cx="20" cy="60" rx="7" ry="5.5" fill="#33415c"/>'
+    +eyes(52,80,46)+cheeks(42,88,66)
+    +'<path d="M28 74 q8 6 16 2" fill="none" stroke="#33415c" stroke-width="3" stroke-linecap="round"/>'
+    +'<ellipse cx="76" cy="92" rx="13" ry="6" fill="#7d8aa5"/><ellipse cx="138" cy="92" rx="13" ry="6" fill="#7d8aa5"/>'
+    +'</svg>'},
+  rabbit:{bg:"#f3e8f7",svg:'<svg viewBox="0 0 100 100">'
+    +'<ellipse cx="34" cy="22" rx="9" ry="21" fill="#fff"/><ellipse cx="66" cy="22" rx="9" ry="21" fill="#fff"/>'
+    +'<ellipse cx="34" cy="24" rx="4.5" ry="14" fill="#ffb7c9"/><ellipse cx="66" cy="24" rx="4.5" ry="14" fill="#ffb7c9"/>'
+    +'<circle cx="50" cy="62" r="34" fill="#ffffff"/>'
+    +eyes(38,62,58)+cheeks(28,72,72)
+    +'<path d="M45 68 q5 -4 10 0 q-5 6 -10 0" fill="#f28ba8"/>'
+    +'<rect x="44" y="74" width="12" height="10" rx="3" fill="#fff" stroke="#e3d5e8"/>'
+    +'</svg>'},
+  hedgehog:{bg:"#efe6d8",svg:'<svg viewBox="0 0 100 100">'
+    +'<path d="M50 8 L58 24 L76 14 L76 32 L94 30 L86 46 L98 56 L84 64 L90 80 L72 78 L70 94 L56 84 L44 96 L36 82 L18 88 L20 70 L4 62 L16 50 L6 34 L24 36 L26 18 L40 28 Z" fill="#8a6238"/>'
+    +'<ellipse cx="50" cy="58" rx="30" ry="28" fill="#f2ddc0"/>'
+    +eyes(39,61,54)+cheeks(30,70,68)
+    +'<ellipse cx="50" cy="66" rx="6" ry="4.5" fill="#4a2f1a"/>'
+    +'<path d="M42 76 q8 6 16 0" fill="none" stroke="#4a2f1a" stroke-width="3" stroke-linecap="round"/>'
+    +'</svg>'},
+  squirrel:{bg:"#ffe9d6",svg:'<svg viewBox="0 0 100 100">'
+    +'<path d="M74 88 q30 -6 24 -40 q-4 -26 -28 -30 q16 14 12 34 q-3 18 -14 26 Z" fill="#c96f2e"/>'
+    +'<path d="M30 34 L24 12 L44 26 Z" fill="#e08a3e"/><path d="M62 34 L70 12 L50 26 Z" fill="#e08a3e"/>'
+    +'<circle cx="47" cy="58" r="33" fill="#eda355"/>'
+    +'<ellipse cx="47" cy="72" rx="19" ry="15" fill="#fff0dd"/>'
+    +eyes(35,59,52)+cheeks(25,69,66)
+    +'<ellipse cx="47" cy="64" rx="5.5" ry="4" fill="#6b3a1a"/>'
+    +'<rect x="42" y="72" width="10" height="9" rx="2.5" fill="#fff" stroke="#e8d9c4"/>'
+    +'</svg>'},
+  bird:{bg:"#dff1fb",svg:'<svg viewBox="0 0 100 100">'
+    +'<path d="M42 20 q-4 -14 8 -18 q0 10 6 14 q10 -8 16 -4 q-8 4 -10 12 Z" fill="#4a90c4"/>'
+    +'<ellipse cx="50" cy="58" rx="34" ry="36" fill="#6db3e8"/>'
+    +'<ellipse cx="50" cy="72" rx="20" ry="20" fill="#eaf6ff"/>'
+    +'<ellipse cx="18" cy="60" rx="10" ry="18" fill="#4a90c4" transform="rotate(18 18 60)"/><ellipse cx="82" cy="60" rx="10" ry="18" fill="#4a90c4" transform="rotate(-18 82 60)"/>'
+    +eyes(38,62,50)+cheeks(28,72,64)
+    +'<path d="M41 60 L59 60 L50 72 Z" fill="#f6a93b"/>'
+    +'</svg>'}
+};
+
+/* ---------- levels (BFS-verified solvable; min drags 3 / 13 / 90) ---------- */
+var LEVELS = [
+  {name:"第 1 關 · 新手小試身手", pieces:[
+    ["pig","小豬 Muse",2,2,1,2],["giraffe","長頸鹿",1,2,0,0],["bear","棕熊",1,2,3,0],
+    ["deer","麋鹿",1,2,0,2],["fox","狐狸",1,2,3,2],["wolf","大野狼",2,1,1,0],
+    ["rabbit","小兔子",1,1,1,1],["hedgehog","刺蝟",1,1,2,1],["squirrel","松鼠",1,1,1,4],["bird","小鳥",1,1,2,4]]},
+  {name:"第 2 關 · 森林迷陣", pieces:[
+    ["pig","小豬 Muse",2,2,1,1],["giraffe","長頸鹿",1,2,0,1],["bear","棕熊",1,2,3,1],
+    ["deer","麋鹿",1,2,0,3],["fox","狐狸",1,2,3,3],["wolf","大野狼",2,1,1,0],
+    ["rabbit","小兔子",1,1,0,0],["hedgehog","刺蝟",1,1,3,0],["squirrel","松鼠",1,1,1,3],["bird","小鳥",1,1,2,3]]},
+  {name:"第 3 關 · 大野狼包圍網", pieces:[
+    ["pig","小豬 Muse",2,2,1,0],["giraffe","長頸鹿",1,2,0,0],["bear","棕熊",1,2,3,0],
+    ["deer","麋鹿",1,2,0,2],["fox","狐狸",1,2,3,2],["wolf","大野狼",2,1,1,2],
+    ["rabbit","小兔子",1,1,1,3],["hedgehog","刺蝟",1,1,2,3],["squirrel","松鼠",1,1,0,4],["bird","小鳥",1,1,3,4]]}
+];
+
+var board = document.getElementById("board");
+var levelIdx = 0, pieces = [], moves = 0, history = [], won = false;
+
+function bestKey(){ return "boarEscapeBest" + levelIdx; }
+function getBest(){ var v = localStorage.getItem(bestKey()); return v === null ? null : parseInt(v,10); }
+
+function buildMenu(){
+  var menu = document.getElementById("levelMenu"); menu.innerHTML = "";
+  LEVELS.forEach(function(lv,i){
+    var b = document.createElement("button"); b.type = "button";
+    b.textContent = lv.name; if(i === levelIdx) b.className = "active";
+    b.addEventListener("click", function(){ loadLevel(i); });
+    menu.appendChild(b);
+  });
+}
+
+function loadLevel(i){
+  levelIdx = i; moves = 0; history = []; won = false;
+  document.getElementById("winBanner").classList.remove("show");
+  pieces = LEVELS[i].pieces.map(function(p,idx){
+    return {id:idx, kind:p[0], label:p[1], w:p[2], h:p[3], x:p[4], y:p[5], el:null};
+  });
+  board.innerHTML = "";
+  pieces.forEach(function(p){
+    var el = document.createElement("div");
+    el.className = "piece";
+    el.style.width = (p.w*25) + "%"; el.style.height = (p.h*20) + "%";
+    el.innerHTML = '<div class="animal" style="background:' + ART[p.kind].bg +
+      ';animation-delay:' + (p.id*0.28) + 's">' + ART[p.kind].svg +
+      '<span class="tag">' + p.label + '</span></div>';
+    el.addEventListener("pointerdown", function(e){ startDrag(e,p); });
+    p.el = el; board.appendChild(el);
+  });
+  buildMenu(); render(); updateHud();
+}
+
+function render(){
+  pieces.forEach(function(p){
+    p.el.style.left = (p.x*25) + "%"; p.el.style.top = (p.y*20) + "%";
+    p.el.style.transform = "";
+  });
+}
+function updateHud(){
+  document.getElementById("hudLevel").textContent = levelIdx + 1;
+  document.getElementById("hudMoves").textContent = moves;
+  var b = getBest();
+  document.getElementById("hudBest").textContent = b === null ? "—" : b;
+}
+
+/* how many cells can piece p slide in direction (dx,dy)? */
+function maxSteps(p, dx, dy){
+  var occ = {};
+  pieces.forEach(function(q){
+    if(q === p) return;
+    for(var i=0;i<q.w;i++) for(var j=0;j<q.h;j++) occ[(q.x+i)+","+(q.y+j)] = true;
+  });
+  var step = 0;
+  while(true){
+    var nx = p.x + dx*(step+1), ny = p.y + dy*(step+1);
+    if(nx < 0 || ny < 0 || nx + p.w > 4 || ny + p.h > 5) break;
+    var blocked = false;
+    for(var i=0;i<p.w && !blocked;i++) for(var j=0;j<p.h;j++)
+      if(occ[(nx+i)+","+(ny+j)]){ blocked = true; break; }
+    if(blocked) break;
+    step++;
+  }
+  return step;
+}
+
+/* ---------- drag with axis lock + clamping ---------- */
+var drag = null;
+function startDrag(e, p){
+  if(won) return;
+  e.preventDefault();
+  var cell = board.clientWidth / 4;
+  drag = {
+    p:p, cell:cell, startX:e.clientX, startY:e.clientY, axis:null, delta:0,
+    limits:{ xPos:maxSteps(p,1,0), xNeg:maxSteps(p,-1,0),
+             yPos:maxSteps(p,0,1), yNeg:maxSteps(p,0,-1) }
+  };
+  p.el.classList.add("dragging");
+  p.el.setPointerCapture(e.pointerId);
+  p.el.addEventListener("pointermove", onDragMove);
+  p.el.addEventListener("pointerup", endDrag);
+  p.el.addEventListener("pointercancel", endDrag);
+}
+function onDragMove(e){
+  if(!drag) return;
+  var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+  if(!drag.axis){
+    if(Math.max(Math.abs(dx),Math.abs(dy)) < 6) return;
+    drag.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+  }
+  var raw = drag.axis === "x" ? dx : dy;
+  var pos = drag.axis === "x" ? drag.limits.xPos : drag.limits.yPos;
+  var neg = drag.axis === "x" ? drag.limits.xNeg : drag.limits.yNeg;
+  drag.delta = Math.max(-neg*drag.cell, Math.min(pos*drag.cell, raw));
+  drag.p.el.style.transform = drag.axis === "x"
+    ? "translateX(" + drag.delta + "px)"
+    : "translateY(" + drag.delta + "px)";
+}
+function endDrag(e){
+  if(!drag) return;
+  var p = drag.p;
+  p.el.removeEventListener("pointermove", onDragMove);
+  p.el.removeEventListener("pointerup", endDrag);
+  p.el.removeEventListener("pointercancel", endDrag);
+  p.el.classList.remove("dragging");
+  var cells = drag.axis ? Math.round(drag.delta / drag.cell) : 0;
+  if(cells !== 0){
+    history.push({pos:pieces.map(function(q){return [q.x,q.y];}), moves:moves});
+    if(drag.axis === "x") p.x += cells; else p.y += cells;
+    moves++;
+  }
+  drag = null;
+  render(); updateHud();
+  if(p.kind === "pig" && p.x === 1 && p.y === 3) winGame(p);
+}
+
+/* ---------- win ---------- */
+function winGame(pig){
+  won = true;
+  var best = getBest(), isRecord = best === null || moves < best;
+  if(isRecord) localStorage.setItem(bestKey(), String(moves));
+  updateHud();
+  setTimeout(function(){
+    pig.el.style.transition = "transform .7s ease-in";
+    pig.el.style.transform = "translateY(58%)";
+    pig.el.classList.add("won");
+    celebrate();
+  }, 220);
+  setTimeout(function(){
+    document.getElementById("winText").innerHTML =
+      LEVELS[levelIdx].name + "<br>用了 <b>" + moves + " 步</b>逃出森林！" +
+      (isRecord ? "<br>🏆 新的最佳紀錄！" : "<br>最佳紀錄：" + getBest() + " 步");
+    document.getElementById("winNext").textContent =
+      levelIdx < LEVELS.length - 1 ? "下一關 →" : "再玩一次 🔄";
+    document.getElementById("winBanner").classList.add("show");
+  }, 1050);
+}
+function celebrate(){
+  var icons = ["🎉","💖","⭐","🍃","🎊","💛"];
+  for(var i=0;i<42;i++){
+    var s = document.createElement("span");
+    s.className = "particle";
+    s.textContent = icons[i % icons.length];
+    s.style.left = (Math.random()*100) + "vw";
+    s.style.top = (-6 - Math.random()*14) + "vh";
+    s.style.animationDuration = (1.6 + Math.random()*1.8) + "s";
+    s.style.animationDelay = (Math.random()*0.7) + "s";
+    document.body.appendChild(s);
+    (function(el){ setTimeout(function(){ el.remove(); }, 4600); })(s);
+  }
+}
+
+/* ---------- controls ---------- */
+document.getElementById("undoBtn").addEventListener("click", function(){
+  if(won || !history.length) return;
+  var prev = history.pop();
+  pieces.forEach(function(p,i){ p.x = prev.pos[i][0]; p.y = prev.pos[i][1]; });
+  moves = prev.moves; render(); updateHud();
+});
+document.getElementById("restartBtn").addEventListener("click", function(){ loadLevel(levelIdx); });
+document.getElementById("winNext").addEventListener("click", function(){
+  loadLevel(levelIdx < LEVELS.length - 1 ? levelIdx + 1 : 0);
+});
+
+loadLevel(0);
+</script>
+</body>
+</html>
