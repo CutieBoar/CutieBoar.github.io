@@ -244,7 +244,7 @@ var LEVELS = [
 ];
 
 var board = document.getElementById("board");
-var levelIdx = 0, pieces = [], moves = 0, history = [], won = false;
+var levelIdx = 0, pieces = [], moves = 0, moveHistory = [], won = false;
 
 function bestKey(){ return "boarEscapeBest" + levelIdx; }
 function getBest(){ try{ var v = localStorage.getItem(bestKey()); return v === null ? null : parseInt(v,10); }catch(e){ return null; } }
@@ -261,7 +261,7 @@ function buildMenu(){
 }
 
 function loadLevel(i){
-  levelIdx = i; moves = 0; history = []; won = false;
+  levelIdx = i; moves = 0; moveHistory = []; won = false;
   document.getElementById("winBanner").classList.remove("show");
   pieces = LEVELS[i].pieces.map(function(p,idx){
     return {id:idx, kind:p[0], label:p[1], w:p[2], h:p[3], x:p[4], y:p[5], el:null};
@@ -354,7 +354,7 @@ function endDrag(e){
   p.el.classList.remove("dragging");
   var cells = drag.axis ? Math.round(drag.delta / drag.cell) : 0;
   if(cells !== 0){
-    history.push({pos:pieces.map(function(q){return [q.x,q.y];}), moves:moves});
+    moveHistory.push({pos:pieces.map(function(q){return [q.x,q.y];}), moves:moves});
     if(drag.axis === "x") p.x += cells; else p.y += cells;
     moves++;
   }
@@ -401,8 +401,8 @@ function celebrate(){
 
 /* ---------- controls ---------- */
 document.getElementById("undoBtn").addEventListener("click", function(){
-  if(won || !history.length) return;
-  var prev = history.pop();
+  if(won || !moveHistory.length) return;
+  var prev = moveHistory.pop();
   pieces.forEach(function(p,i){ p.x = prev.pos[i][0]; p.y = prev.pos[i][1]; });
   moves = prev.moves; render(); updateHud();
 });
