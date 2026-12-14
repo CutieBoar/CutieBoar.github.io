@@ -28,7 +28,7 @@
   .hud .stat span{color:#e07840;font-size:1.1rem}
   .board-frame{position:relative;width:min(92vw,420px);margin:0 auto}
   #board{
-    position:relative;width:100%;aspect-ratio:4/5;border-radius:26px;
+    position:relative;width:100%;height:calc(min(92vw,420px) * 1.25);aspect-ratio:4/5;border-radius:26px;
     background:
       radial-gradient(circle at 15% 10%,rgba(255,255,255,.5),transparent 40%),
       repeating-linear-gradient(0deg,transparent 0 calc(20% - 2px),rgba(120,90,50,.14) calc(20% - 2px) 20%),
@@ -247,7 +247,8 @@ var board = document.getElementById("board");
 var levelIdx = 0, pieces = [], moves = 0, history = [], won = false;
 
 function bestKey(){ return "boarEscapeBest" + levelIdx; }
-function getBest(){ var v = localStorage.getItem(bestKey()); return v === null ? null : parseInt(v,10); }
+function getBest(){ try{ var v = localStorage.getItem(bestKey()); return v === null ? null : parseInt(v,10); }catch(e){ return null; } }
+function setBest(v){ try{ localStorage.setItem(bestKey(), String(v)); }catch(e){} }
 
 function buildMenu(){
   var menu = document.getElementById("levelMenu"); menu.innerHTML = "";
@@ -366,7 +367,7 @@ function endDrag(e){
 function winGame(pig){
   won = true;
   var best = getBest(), isRecord = best === null || moves < best;
-  if(isRecord) localStorage.setItem(bestKey(), String(moves));
+  if(isRecord) setBest(moves);
   updateHud();
   setTimeout(function(){
     pig.el.style.transition = "transform .7s ease-in";
